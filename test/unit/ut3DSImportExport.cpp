@@ -42,8 +42,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "AbstractImportExportBase.h"
 #include "UnitTestPCH.h"
 
+#include <assimp/scene.h>
 #include <assimp/postprocess.h>
 #include <assimp/Importer.hpp>
+
+#include <fstream>
+#include <iterator>
+#include <vector>
 
 using namespace Assimp;
 
@@ -62,6 +67,32 @@ public:
 
 TEST_F(ut3DSImportExport, import3DSFromFileTest) {
     EXPECT_TRUE(importerTest());
+}
+
+// An out-of-range material shading mode must be ignored instead of being
+// stored in the shadetype3ds enum (OSS-Fuzz, issue #7020).
+TEST_F(ut3DSImportExport, importInvalidShadingMode) {
+    std::ifstream file(ASSIMP_TEST_MODELS_DIR "/3DS/cube_with_diffuse_texture.3DS", std::ios::binary);
+    ASSERT_TRUE(file.good());
+    std::vector<unsigned char> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+
+    // The file has a single CHUNK_MAT_SHADING (0xA100, 8 bytes) at offset 172.
+    const size_t chunk = 172;
+    ASSERT_GT(data.size(), chunk + 8);
+    ASSERT_EQ(0x00, data[chunk]);
+    ASSERT_EQ(0xA1, data[chunk + 1]);
+    ASSERT_EQ(0x08, data[chunk + 2]);
+    data[chunk + 6] = 0xFF;
+    data[chunk + 7] = 0x7F;
+
+    Assimp::Importer importer;
+    const aiScene *scene = importer.ReadFileFromMemory(data.data(), data.size(), aiProcess_ValidateDataStructure, "3ds");
+    ASSERT_NE(nullptr, scene);
+    ASSERT_LT(0u, scene->mNumMaterials);
+
+    int shading = 0;
+    ASSERT_EQ(AI_SUCCESS, scene->mMaterials[0]->Get(AI_MATKEY_SHADING_MODEL, shading));
+    EXPECT_EQ(aiShadingMode_Gouraud, shading);
 }
 
 TEST_F(ut3DSImportExport, import3DSformatdetection) {
