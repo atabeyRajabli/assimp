@@ -1337,8 +1337,13 @@ aiNode *glTF2Importer::ImportNode(glTF2::Asset &r, glTF2::Ref<glTF2::Node> &ptr)
                     // we then need to reconvert the data back into the vertex-to-bone
                     // mapping which makes things doubly-slow.
 
+                    // inverseBindMatrices is optional. When it is undefined,
+                    // each inverse bind matrix is the identity.
                     mat4 *pbindMatrices = nullptr;
-                    node.skin->inverseBindMatrices->ExtractData(pbindMatrices, nullptr);
+                    size_t numBindMatrices = 0;
+                    if (node.skin->inverseBindMatrices) {
+                        numBindMatrices = node.skin->inverseBindMatrices->ExtractData(pbindMatrices, nullptr);
+                    }
 
                     for (uint32_t i = 0; i < numBones; ++i) {
                         const std::vector<aiVertexWeight> &weights = weighting[i];
@@ -1355,7 +1360,11 @@ aiNode *glTF2Importer::ImportNode(glTF2::Asset &r, glTF2::Ref<glTF2::Node> &ptr)
                             bone->mName = (kDefaultName + postfix);
                         }
                         GetNodeTransform(bone->mOffsetMatrix, *joint);
-                        CopyValue(pbindMatrices[i], bone->mOffsetMatrix);
+                        if (pbindMatrices != nullptr && i < numBindMatrices) {
+                            CopyValue(pbindMatrices[i], bone->mOffsetMatrix);
+                        } else {
+                            bone->mOffsetMatrix = aiMatrix4x4();
+                        }
                         bone->mNumWeights = static_cast<uint32_t>(weights.size());
 
                         if (bone->mNumWeights > 0) {

@@ -609,6 +609,22 @@ TEST_F(utglTF2ImportExport, import_normalized_unsigned_short_skin_weights) {
     EXPECT_NEAR(16384.0f / 65535.0f, bone->mWeights[2].mWeight, 0.0001f);
 }
 
+// inverseBindMatrices is optional in a glTF 2.0 skin. When it is undefined,
+// each inverse bind matrix is the identity.
+TEST_F(utglTF2ImportExport, import_skin_without_inverse_bind_matrices) {
+    Assimp::Importer importer;
+    const aiScene *scene = importer.ReadFile(ASSIMP_TEST_MODELS_DIR "/glTF2/skin_without_inverse_bind_matrices/skin_without_inverse_bind_matrices.gltf",
+            aiProcess_ValidateDataStructure);
+
+    ASSERT_NE(nullptr, scene);
+    ASSERT_EQ(1u, scene->mNumMeshes);
+    ASSERT_EQ(1u, scene->mMeshes[0]->mNumBones);
+
+    const aiBone *bone = scene->mMeshes[0]->mBones[0];
+    EXPECT_TRUE(bone->mOffsetMatrix.IsIdentity());
+    ASSERT_EQ(3u, bone->mNumWeights);
+}
+
 TEST_F(utglTF2ImportExport, import_mixed_joint_component_skin_weights) {
     Assimp::Importer importer;
     const aiScene *scene = importer.ReadFile(ASSIMP_TEST_MODELS_DIR "/glTF2/mixed_skin_joints/mixed_skin_joints.gltf",
